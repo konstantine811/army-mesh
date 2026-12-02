@@ -1,0 +1,14 @@
+node_modules/
+dist/
+*.tsbuildinfo
+.DS_Store
+
+*.keystore
+*.jks
+artifacts/
+
+# Local credentials and hosting state
+.env*
+!.env.example
+.vercel/
+.openai/

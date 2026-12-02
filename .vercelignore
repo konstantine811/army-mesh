@@ -1,0 +1,8 @@
+node_modules/
+dist/
+android/
+artifacts/
+.openai/
+.git/
+*.keystore
+*.jks

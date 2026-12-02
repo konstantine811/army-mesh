@@ -1,0 +1,22 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { build } from 'esbuild';
+const { outputFiles } = await build({ entryPoints: ['src/chat-scroll.ts'], bundle: true, write: false, format: 'esm', platform: 'node' });
+const { trackHistoryResize } = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].text).toString('base64')}`);
+test('Keyboard shrink keeps latest message visible; manual history scroll is respected and listeners cleaned', () => {
+  let resized; let disconnected = false;
+  globalThis.ResizeObserver = class { constructor(callback) { resized = callback; } observe() {} disconnect() { disconnected = true; } };
+  const windowEvents = new Map();
+  globalThis.window = { addEventListener: (event, fn) => windowEvents.set(event, fn), removeEventListener: event => windowEvents.delete(event) };
+  const events = new Map(); let top = 1400; let writes = 0;
+  const element = { clientHeight: 600, scrollHeight: 2000, get scrollTop() { return top; }, set scrollTop(value) { writes++; top = Math.min(value, this.scrollHeight - this.clientHeight); }, addEventListener: (event, fn) => events.set(event, fn), removeEventListener: event => events.delete(event) };
+  const follows = { current: true }; let bottom = true;
+  const cleanup = trackHistoryResize(element, follows, value => bottom = value);
+  element.clientHeight = 300; events.get('scroll')();
+  assert.equal(follows.current, true, 'Resize scroll must not switch off following');
+  resized(); assert.equal(element.scrollTop, 1700); assert.equal(bottom, true);
+  top = 500; events.get('scroll')(); assert.equal(follows.current, false);
+  const previousWrites = writes; element.clientHeight = 600; resized();
+  assert.equal(top, 500); assert.equal(writes, previousWrites, 'Leave reader at older messages');
+  cleanup(); assert.equal(disconnected, true); assert.equal(events.size + windowEvents.size, 0);
+});

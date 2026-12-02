@@ -1,0 +1,40 @@
+{
+  "name": "army-mesh",
+  "private": true,
+  "version": "0.7.1",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -b && vite build",
+    "preview": "vite preview",
+    "test:usb": "node --test tests/usb-port.test.mjs",
+    "android:sync": "npm run build && cap sync android",
+    "android:open": "cap open android",
+    "android:apk": "npm run android:sync && cd android && ./gradlew :app:assembleDebug",
+    "android:download": "node scripts/stage-android-download.mjs"
+  },
+  "dependencies": {
+    "@bufbuild/protobuf": "^2.8.0",
+    "@capacitor/android": "^7.6.11",
+    "@capacitor/core": "^7.6.11",
+    "@meshtastic/core": "2.6.7",
+    "@meshtastic/transport-web-serial": "0.2.5",
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0"
+  },
+  "devDependencies": {
+    "@capacitor/cli": "^7.6.11",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "@types/w3c-web-serial": "^1.0.7",
+    "@vitejs/plugin-react": "^4.7.0",
+    "typescript": "~5.9.3",
+    "vite": "^6.4.1",
+    "vite-plugin-node-polyfills": "^0.28.0"
+  },
+  "overrides": {
+    "@capacitor/cli": {
+      "tar": "^8.0.2"
+    }
+  }
+}

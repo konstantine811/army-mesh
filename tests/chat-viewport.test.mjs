@@ -1,0 +1,35 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { build } from 'esbuild';
+const { outputFiles } = await build({ entryPoints: ['src/use-chat-viewport.ts'], bundle: true, write: false, format: 'esm', platform: 'node', plugins: [{ name: 'effect-harness', setup(b) {
+  b.onResolve({ filter: /^react$/ }, () => ({ path: 'react', namespace: 'mock' }));
+  b.onLoad({ filter: /.*/, namespace: 'mock' }, () => ({ contents: 'export const useEffect = effect => { globalThis.cleanup = effect(); };', loader: 'js' }));
+} }] });
+const { useChatViewport } = await import(`data:text/javascript;base64,${Buffer.from(outputFiles[0].text).toString('base64')}`);
+test('Chat follows keyboard viewport and restores scroll/listeners on close', () => {
+  const events = () => { const callbacks = new Map(); return { callbacks, addEventListener: (name, fn) => callbacks.set(name, fn), removeEventListener: name => callbacks.delete(name) }; };
+  const viewport = { ...events(), height: 780, offsetTop: 0 };
+  const mobile = { ...events(), matches: true };
+  globalThis.window = { ...events(), visualViewport: viewport, innerHeight: 780, matchMedia: () => mobile };
+  globalThis.document = { body: { style: { overflow: 'auto' } } };
+  const frames = new Map(); let next = 0;
+  globalThis.requestAnimationFrame = fn => { frames.set(++next, fn); return next; };
+  globalThis.cancelAnimationFrame = id => frames.delete(id);
+  const flush = () => { const jobs = [...frames.values()]; frames.clear(); jobs.forEach(fn => fn()); };
+  const styles = new Map();
+  const ref = { current: { style: { setProperty: (name, value) => styles.set(name, value), removeProperty: name => styles.delete(name) } } };
+  useChatViewport(ref, true); flush();
+  assert.equal(styles.get('--chat-height'), '780px');
+  assert.equal(document.body.style.overflow, 'hidden');
+  viewport.height = 420; viewport.offsetTop = 12; viewport.callbacks.get('resize')(); flush();
+  assert.equal(styles.get('--chat-height'), '420px');
+  assert.equal(styles.get('--chat-top'), '12px');
+  viewport.height = 780; viewport.offsetTop = 0; viewport.callbacks.get('resize')(); flush();
+  assert.equal(styles.get('--chat-height'), '780px');
+  mobile.matches = false; mobile.callbacks.get('change')(); flush();
+  assert.equal(document.body.style.overflow, 'auto');
+  globalThis.cleanup();
+  assert.equal(viewport.callbacks.size + window.callbacks.size + mobile.callbacks.size, 0);
+  assert.equal(styles.size, 0);
+  assert.equal(document.body.style.overflow, 'auto');
+});
