@@ -14,7 +14,7 @@ import { Messenger } from './messenger';
 import { conversationKey, type ChatMessage } from './chat-model';
 import './style.css';
 
-const androidApkUrl = import.meta.env.VITE_ANDROID_APK_URL?.trim();
+const androidApkUrl = import.meta.env.VITE_ANDROID_APK_URL?.trim() || '/downloads/army-mesh-0.7.1-debug.apk';
 
 type Status = 'idle' | 'selecting' | 'opening' | 'reading' | 'connected' | 'closing' | 'error';
 const labels: Record<Status, string> = { idle: 'Не підключено', selecting: 'Вибір порту', opening: 'Відкриття USB', reading: 'Читання вузла', connected: 'Підключено', closing: 'Відключення', error: 'Помилка з’єднання' };
@@ -277,16 +277,23 @@ function App() {
   const otherNodes = node ? knownNodes.filter(item => item.num !== node.num) : [];
   const active = status === 'connected' || status === 'reading';
   return <div className="shell">
-    <header><a className="brand" href="/" aria-label="army-mesh головна"><span className="brand-icon">⌁</span> army<span className="muted">-</span>mesh</a><div className="header-right"><span className="header-note">ЛОКАЛЬНИЙ ЗВ’ЯЗОК / LoRa</span><span className="version">{nativeUsb ? 'Android' : 'Web'} · 0.7.1</span></div></header>
+    <nav className="control-rail" aria-label="Розділи застосунку"><a className="rail-logo" href="/" aria-label="army-mesh головна">am<span>●</span></a>
+      <button type="button" title="Чати" aria-label="Чати" aria-pressed={view === 'chat'} onClick={() => setView('chat')}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="M5 4h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-6 3V6a2 2 0 0 1 2-2Z"/><path d="M7 9h10M7 13h6"/></svg><span>Чати</span></button>
+      <button type="button" title="Мережа та мапа" aria-label="Мережа та мапа" aria-pressed={view === 'network'} onClick={() => setView('network')}><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5"><path d="m3 5 6-2 6 2 6-2v16l-6 2-6-2-6 2V5Zm6-2v16m6-14v16"/></svg><span>Мапа</span></button>
+      <div className={`rail-status ${active ? 'is-active' : ''}`} title={labels[status]}><i/><span>USB</span></div>
+    </nav>
+    <header><a className="brand" href="/" aria-label="army-mesh головна"><span className="brand-icon">⌁</span> army<span className="muted">-</span>mesh</a><div className="header-right"><div className="header-telemetry" aria-label="Стан мережі"><div><span>РАДІО</span><strong>{radio ? Protobuf.Config.Config_LoRaConfig_RegionCode[radio.region] : '—'}</strong></div><div><span>ІНШІ ВУЗЛИ</span><strong>{otherNodes.length.toString().padStart(2, '0')}</strong></div><div><span>ПОВІДОМЛЕННЯ</span><strong>{messages.length.toString().padStart(2, '0')}</strong></div></div><span className="header-download">{!nativeUsb && <a href={androidApkUrl} download>↓ Android APK</a>}</span><span className="version">{nativeUsb ? 'Android' : 'Web'} · 0.7.1</span></div></header>
     <main><h1 className="sr-only">Панель зв’язку</h1>
-      <nav className="app-views" aria-label="Розділи застосунку"><button type="button" aria-pressed={view === 'chat'} onClick={() => setView('chat')}>Чати</button><button type="button" aria-pressed={view === 'network'} onClick={() => setView('network')}>Мережа та мапа</button></nav>
       <div className="dashboard-grid">
       <section className="card connection-card" aria-labelledby="connection-title">
-        <div className="connection-main"><div className="connection-identity"><div className="connection-kicker">ПІДКЛЮЧЕННЯ / USB</div><h2 id="connection-title">{node?.user?.longName || 'USB-прилад'}</h2><div className="connection-meta"><span className={`badge ${status}`} role="status"><i/>{labels[status]}</span>{node && <span className="mono">{nodeId(node.num)}</span>}{radio && <span className="radio-tag">{Protobuf.Config.Config_LoRaConfig_RegionCode[radio.region] || radio.region} · {radio.usePreset ? Protobuf.Config.Config_LoRaConfig_ModemPreset[radio.modemPreset] : 'Власний режим'}</span>}</div></div>
+        <div className="connection-main"><div className="connection-identity"><div className="connection-kicker">ЛОКАЛЬНИЙ ПРИЛАД</div><h2 id="connection-title">{node?.user?.longName || 'USB-прилад'}</h2><div className="connection-meta"><span className={`badge ${status}`} role="status"><i/>{labels[status]}</span>{node && <span className="mono">{nodeId(node.num)}</span>}{radio && <span className="radio-tag">{Protobuf.Config.Config_LoRaConfig_RegionCode[radio.region] || radio.region} · {radio.usePreset ? Protobuf.Config.Config_LoRaConfig_ModemPreset[radio.modemPreset] : 'Власний режим'}</span>}</div></div>
         <button className="connection-button" disabled={!supported || status === 'selecting' || status === 'opening' || status === 'closing'} onClick={() => void (active ? disconnect() : connect())}>{active ? 'Відключити' : status === 'selecting' ? 'Виберіть прилад…' : status === 'opening' ? 'Відкриваємо USB…' : status === 'closing' ? 'Відключення…' : 'Підключити USB'}</button></div>
         {status === 'opening' && nativeUsb && <p className="notice" role="status">Підтвердьте доступ до USB у вікні Android. Очікуємо до 45 секунд.</p>}
         {!supported && <p className="notice" role="alert">USB недоступний у цьому браузері. На Android установіть APK; на PC відкрийте сайт у браузері з підтримкою Web Serial.</p>}
         {error && <p className="notice" role="alert">{error}</p>}
+        <div className="device-visual" aria-hidden="true"><svg viewBox="0 0 240 84" fill="none"><path d="M111 26V5m-5 27h28a8 8 0 0 1 8 8v31a8 8 0 0 1-8 8h-28a8 8 0 0 1-8-8V40a8 8 0 0 1 8-8Z"/><rect x="105" y="42" width="30" height="19" rx="3"/><path d="M111 70h18M82 36a25 25 0 0 0 0 30m-12-40a40 40 0 0 0 0 50m88-40a25 25 0 0 1 0 30m12-40a40 40 0 0 1 0 50"/></svg></div>
+        <dl className="device-facts"><div><dt>Регіон</dt><dd>{radio ? Protobuf.Config.Config_LoRaConfig_RegionCode[radio.region] : '—'}</dd></div><div><dt>Режим</dt><dd>{radio ? radio.usePreset ? Protobuf.Config.Config_LoRaConfig_ModemPreset[radio.modemPreset] : 'Власний' : '—'}</dd></div><div><dt>Конфігурація</dt><dd>{configured ? 'Отримана' : 'Не отримана'}</dd></div></dl>
+        <div className="reception-stats"><div><span>Інші вузли</span><strong>{otherNodes.length.toString().padStart(2, '0')}</strong></div><div><span>Прийняті пакети</span><strong>{receivedPackets.toString().padStart(2, '0')}</strong></div></div>
       </section>
       <section className="card mesh-section nodes-card" aria-labelledby="nodes-title">
         <details><summary id="nodes-title">Прилади та налаштування · {otherNodes.length} інших вузлів</summary>
